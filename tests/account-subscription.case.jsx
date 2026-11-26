@@ -1,4 +1,5 @@
 import { test, expect, mock } from "bun:test";
+import { PublicKey } from "@solana/web3.js";
 import { JSDOM } from "jsdom";
 import React, { act } from "react";
 
@@ -33,6 +34,9 @@ function deferred() {
   return { promise, resolve };
 }
 
+const room = "11111111111111111111111111111111";
+const otherRoom = "So11111111111111111111111111111111111111112";
+
 async function setup(initialRead) {
   signatures = ["old"];
   cached = undefined;
@@ -61,29 +65,33 @@ async function setup(initialRead) {
   Date.now = () => now;
   const removed = [],
     delivered = [];
-  const account = { toBase58: () => "local-subscription-account" };
+  const subscribed = [];
   const connection = {
-    onAccountChange: (_account, callback) => {
+    onAccountChange: (account, callback) => {
+      subscribed.push(account.toBase58());
       listener = callback;
-      return 7;
+      return 6 + subscribed.length;
     },
     removeAccountChangeListener: async (subscription) =>
       removed.push(subscription),
   };
-  function Probe() {
+  function Probe({ address }) {
     useAccountSubscription({
       connection,
-      account,
+      account: new PublicKey(address),
       onNewSignatures: async (batch) => delivered.push(batch),
     });
     return null;
   }
   const root = createRoot(document.getElementById("root"));
   let mounted = true;
-  await act(async () => root.render(<Probe />));
+  const render = async (address = room) => act(async () => root.render(<Probe address={address} />));
+  await render();
   return {
     delivered,
     removed,
+    subscribed,
+    render,
     emit: async () => act(async () => listener({ data: new Uint8Array([1]) })),
     advance: async (milliseconds) => {
       const until = now + milliseconds;
@@ -123,7 +131,7 @@ test("account updates invalidate the cached signature snapshot before decoding n
     expect(reads).toBe(1);
     signatures = ["newest", "newer", "old"];
     await view.emit();
-    expect(invalidations).toContain("local-subscription-account");
+    expect(invalidations).toContain(room);
     expect(accountUpdates).toHaveLength(1);
     await view.advance(150);
     expect(view.delivered).toEqual([["newer", "newest"]]);
@@ -203,6 +211,45 @@ test("unmount ignores an RPC result that was already in flight", async () => {
     await act(async () => pending.resolve([{ signature: "late-result" }]));
     expect(view.delivered).toEqual([]);
     expect(view.removed).toEqual([7]);
+  } finally {
+    await view.close();
+  }
+});
+
+
+test("rerendering the same room keeps its subscription and delivers a pending update", async () => {
+  const view = await setup();
+  try {
+    signatures = ["new", "old"];
+    await view.emit();
+    await view.render();
+    expect(view.subscribed).toEqual([room]);
+    expect(view.removed).toEqual([]);
+    expect(reads).toBe(1);
+    await view.advance(150);
+    expect(view.delivered).toEqual([["new"]]);
+    expect(reads).toBe(2);
+  } finally {
+    await view.close();
+  }
+});
+
+test("switching rooms cancels the old room update and subscribes to the new address", async () => {
+  const view = await setup();
+  try {
+    signatures = ["old-room-update", "old"];
+    await view.emit();
+    cached = undefined;
+    signatures = ["new-room-baseline"];
+    await view.render(otherRoom);
+    expect(view.subscribed).toEqual([room, otherRoom]);
+    expect(view.removed).toEqual([7]);
+    await view.advance(150);
+    expect(view.delivered).toEqual([]);
+    signatures = ["new-room-update", "new-room-baseline"];
+    await view.emit();
+    await view.advance(150);
+    expect(view.delivered).toEqual([["new-room-update"]]);
   } finally {
     await view.close();
   }
