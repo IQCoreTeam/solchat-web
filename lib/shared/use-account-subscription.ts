@@ -86,12 +86,13 @@ export function useAccountSubscription({
   }, [onNewSignatures]);
 
   useEffect(() => {
-    const seen=seenSignaturesRef.current;
-    if (!enabled || !account || !accountKey) {
+    const seen = seenSignaturesRef.current;
+    if (!enabled || !accountKey) {
       seen.clear();
       return;
     }
 
+    const subscribedAccount = new PublicKey(accountKey);
     let subscriptionId: number | null = null;
     let isActive = true;
     let revision = 0;
@@ -100,7 +101,7 @@ export function useAccountSubscription({
     let initialPending = true;
 
     const fetchLatestSignatures = async (limit: number): Promise<string[]> => {
-      const infos = await getCachedSignatures(connection, account, limit);
+      const infos = await getCachedSignatures(connection, subscribedAccount, limit);
       return infos.map((info) => info.signature).filter(Boolean);
     };
 
@@ -139,7 +140,7 @@ export function useAccountSubscription({
       try {
         // Subscribe first: writes during the initial snapshot must trigger a
         // trailing read rather than disappearing into the baseline cache.
-        subscriptionId = connection.onAccountChange(account, info => {
+        subscriptionId = connection.onAccountChange(subscribedAccount, info => {
           if (!isActive) return;
           updateAccountCache(accountKey, info);
           invalidateSignatureCache(accountKey);
@@ -177,7 +178,7 @@ export function useAccountSubscription({
       }
       seen.clear();
     };
-  }, [connection, account, accountKey, commitment, enabled, fetchLimit, logPrefix]);
+  }, [connection, accountKey, commitment, enabled, fetchLimit, logPrefix]);
 
   return { markSignatureSeen };
 }
