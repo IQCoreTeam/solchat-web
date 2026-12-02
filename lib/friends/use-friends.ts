@@ -33,7 +33,8 @@ const anchorDisc = (name: string): Uint8Array =>
 
 const REQUEST_CONNECTION_DISC = anchorDisc('request_connection');
 const MANAGE_CONNECTION_DISC = anchorDisc('manage_connection');
-const CONNECTION_TABLE_IX_INDEX = 3;
+const REQUEST_CONNECTION_TABLE_IX_INDEX = 3;
+const MANAGE_CONNECTION_TABLE_IX_INDEX = 1;
 const TX_HISTORY_LIMIT = 200;
 
 const bufEq = (a: Uint8Array, b: Uint8Array): boolean => {
@@ -82,7 +83,7 @@ export function useFriends(params: UseFriendsParams): UseFriendsReturn {
         let tx;
         try {
           tx = await readConnection.getTransaction(sig.signature, {
-            maxSupportedTransactionVersion: 0,
+            maxSupportedTransactionVersion: 1,
           });
         } catch {
           continue;
@@ -93,13 +94,15 @@ export function useFriends(params: UseFriendsParams): UseFriendsReturn {
           const programKey = keys.get(ix.programIdIndex);
           if (!programKey || !programKey.equals(programId)) continue;
           const disc = ix.data.slice(0, 8);
-          if (
-            !bufEq(disc, REQUEST_CONNECTION_DISC) &&
-            !bufEq(disc, MANAGE_CONNECTION_DISC)
-          ) {
+          const connectionTableIxIndex = bufEq(disc, REQUEST_CONNECTION_DISC)
+            ? REQUEST_CONNECTION_TABLE_IX_INDEX
+            : bufEq(disc, MANAGE_CONNECTION_DISC)
+              ? MANAGE_CONNECTION_TABLE_IX_INDEX
+              : -1;
+          if (connectionTableIxIndex < 0) {
             continue;
           }
-          const ctGlobalIdx = ix.accountKeyIndexes[CONNECTION_TABLE_IX_INDEX];
+          const ctGlobalIdx = ix.accountKeyIndexes[connectionTableIxIndex];
           if (ctGlobalIdx === undefined) continue;
           const ctKey = keys.get(ctGlobalIdx);
           if (!ctKey) continue;

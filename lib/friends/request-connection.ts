@@ -31,7 +31,7 @@ export async function requestDmConnection(
     [],
   );
 
-  const txInfo = await connection.getTransaction(signature, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' });
+  const txInfo = await connection.getTransaction(signature, { maxSupportedTransactionVersion: 1, commitment: 'confirmed' });
   if (txInfo?.meta?.err) {
     const logs = txInfo.meta.logMessages?.join('\n') ?? '';
     const insufficient = logs.includes('insufficient lamports');
