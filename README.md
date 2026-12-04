@@ -6,7 +6,7 @@ A production-ready, decentralized messaging application built on Solana blockcha
 
 ✨ **All Mobile App Features**:
 - ✅ Decentralized, on-chain messaging via IQ Protocol
-- ✅ End-to-end encryption with Hanlock
+- ✅ End-to-end encrypted direct messages via `@iqlabs-official/solana-sdk`
 - ✅ Real-time message subscriptions
 - ✅ Create and join chat rooms
 - ✅ Send/receive SOL and BONK tokens
@@ -28,7 +28,7 @@ A production-ready, decentralized messaging application built on Solana blockcha
 - **Blockchain**: Solana Web3.js
 - **Wallet Adapter**: Solana Wallet Adapter
 - **State Management**: TanStack React Query + React Context
-- **Encryption**: Hanlock
+- **Encryption**: `@iqlabs-official/solana-sdk` (X25519 + HKDF-SHA256 + AES-256-GCM for direct messages)
 - **Storage**: IQ Protocol (on-chain)
 
 ## Getting Started
@@ -165,10 +165,10 @@ Supports all standard Solana wallet adapters:
 
 ### Encryption
 
-Optional end-to-end encryption using Hanlock:
-- User sets encryption key per session
-- Messages encrypted before sending to chain
-- Automatic decryption on receive (if key is set)
+Direct messages use end-to-end encryption via `@iqlabs-official/solana-sdk` (`iqlabs-sdk/crypto`):
+- A deterministic X25519 keypair is derived from a wallet signature (`deriveX25519Keypair`), and the public key is published in on-chain profile metadata (`encryptionPubKey`)
+- DM message bodies are encrypted client-side with multi-recipient hybrid encryption (`multiEncrypt`: random AES-256-GCM content key wrapped for sender and recipient via ephemeral X25519 ECDH + HKDF-SHA256 + AES-256-GCM)
+- Messages are decrypted client-side on receive (`multiDecrypt`) when the wallet's X25519 key is available
 
 ## Deployment
 
@@ -212,7 +212,7 @@ MIT License
 - Built with [Next.js](https://nextjs.org/)
 - Powered by [Solana](https://solana.com/)
 - Wallet integration via [Solana Wallet Adapter](https://github.com/solana-labs/wallet-adapter)
-- Encryption by [Hanlock](https://github.com/hanlock-kr/hanlock)
+- DM encryption primitives via [@iqlabs-official/solana-sdk](https://github.com/IQCoreTeam/iqlabs-solana-sdk)
 - Based on the SolChat mobile app
 
 ---
