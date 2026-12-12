@@ -129,8 +129,6 @@ Navigate to `/chat` to access the messaging interface.
 /help                    - Show help message
 /clear                   - Clear screen
 /color [color]           - Change message color (blue/red/green/yellow)
-/pw [key]                - Set encryption key
-/pw off                  - Disable encryption
 /balance                 - Check wallet balance and tokens
 /sendbonk [addr] [amt]   - Send BONK tokens
 /leave                   - Exit current chat room
@@ -169,6 +167,22 @@ Direct messages use end-to-end encryption via `@iqlabs-official/solana-sdk` (`iq
 - A deterministic X25519 keypair is derived from a wallet signature (`deriveX25519Keypair`), and the public key is published in on-chain profile metadata (`encryptionPubKey`)
 - DM message bodies are encrypted client-side with multi-recipient hybrid encryption (`multiEncrypt`: random AES-256-GCM content key wrapped for sender and recipient via ephemeral X25519 ECDH + HKDF-SHA256 + AES-256-GCM)
 - Messages are decrypted client-side on receive (`multiDecrypt`) when the wallet's X25519 key is available
+- New sends stop if either sender or recipient key is unavailable; no silent plaintext fallback is allowed
+
+Public room messages are plaintext. DM sender, timestamp, recipient-key list,
+and attachment URLs remain outside the encrypted text. Static wallet-derived
+keys do not provide forward secrecy. This frontend does not implement the
+legacy `/pw` room command or private-group membership/key rotation.
+
+### Calls
+
+Approved DM contacts can call while both apps are open. Call offers and encrypted
+SDP/ICE setup use the IQ calls table; audio, camera video and screen sharing use
+browser WebRTC. Camera and screen sharing are optional after an audio call starts.
+Media stops on hangup or wallet change. Signaling still needs wallet-signed
+transactions and a working Solana RPC subscription. Google STUN is configured;
+there is no TURN relay or closed-app push delivery. Recording/proof export is not
+included.
 
 ## Deployment
 
